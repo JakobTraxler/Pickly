@@ -1,0 +1,362 @@
+<UserControl x:Class="UltraFastRawCuller.App.Views.SpeedView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:UltraFastRawCuller.App.Controls"
+             Focusable="True" FocusVisualStyle="{x:Null}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ============================================ Kopfzeile -->
+        <Border Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
+                Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource GhostButton}" Command="{Binding ExitSpeedCommand}" Padding="10,6" ToolTip="Zur Übersicht (Esc)">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Icon Kind="arrow-left" Size="17"/>
+                            <TextBlock Text="Übersicht" Margin="7,0,0,0" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                    <Border Width="1" Background="{DynamicResource BorderSubtle}" Margin="10,4"/>
+                    <StackPanel VerticalAlignment="Center" Margin="4,0,0,0">
+                        <TextBlock Text="{Binding CurrentPhoto.FileName}" FontWeight="SemiBold" FontSize="14"
+                                   Foreground="{DynamicResource TextStrong}" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding PositionText}" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock Text="{Binding CurrentPhoto.CompanionBadge}" FontSize="11" FontWeight="SemiBold" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Zähler -->
+                    <Border Background="{DynamicResource PickSoft}" CornerRadius="13" Padding="10,4" Margin="0,0,6,0" ToolTip="Passt">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Icon Kind="check" Size="14" StrokeWidth="2.4" Foreground="{DynamicResource Pick}"/>
+                            <TextBlock Text="{Binding PickCount}" Margin="5,0,0,0" FontWeight="SemiBold" Foreground="{DynamicResource PickText}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource RejectSoft}" CornerRadius="13" Padding="10,4" Margin="0,0,6,0" ToolTip="Raus">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Icon Kind="x" Size="14" StrokeWidth="2.4" Foreground="{DynamicResource Reject}"/>
+                            <TextBlock Text="{Binding RejectCount}" Margin="5,0,0,0" FontWeight="SemiBold" Foreground="{DynamicResource RejectText}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource MaybeSoft}" CornerRadius="13" Padding="10,4" Margin="0,0,6,0" ToolTip="Vielleicht"
+                            Visibility="{Binding HasMaybes, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Icon Kind="maybe" Size="14" StrokeWidth="2.4" Foreground="{DynamicResource Maybe}"/>
+                            <TextBlock Text="{Binding MaybeCount}" Margin="5,0,0,0" FontWeight="SemiBold" Foreground="{DynamicResource MaybeText}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{DynamicResource SegBg}" CornerRadius="13" Padding="10,4" Margin="0,0,12,0" ToolTip="Unbewertet">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Icon Kind="clock" Size="14" Foreground="{DynamicResource TextSecondary}"/>
+                            <TextBlock Text="{Binding UnratedCount}" Margin="5,0,0,0" FontWeight="SemiBold" Foreground="{DynamicResource TextBody}"/>
+                        </StackPanel>
+                    </Border>
+                    <ProgressBar Width="120" Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Margin="0,0,14,0"
+                                 ToolTip="{Binding ProgressText}"/>
+
+                    <Button Command="{Binding OpenInEditorCommand}" ToolTip="Dieses Bild an Lightroom übergeben" Padding="10,6">
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="19" Height="19" CornerRadius="4" Background="{DynamicResource LrBg}">
+                                <TextBlock Text="Lr" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource LrFg}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="Lightroom" Margin="7,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ============================================ Großes Bild -->
+        <Grid x:Name="ImageHost" Grid.Row="1" Background="{DynamicResource SpeedBg}" ClipToBounds="True"
+              MouseWheel="OnImageWheel" MouseLeftButtonDown="OnImageMouseDown" MouseMove="OnImageMouseMove"
+              MouseLeftButtonUp="OnImageMouseUp">
+            <Image x:Name="MainImage" Source="{Binding CurrentPhoto.DisplayImage}" Stretch="Uniform" Margin="16"
+                   RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin="0.5,0.5">
+                <Image.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform ScaleX="{Binding ZoomFactor}" ScaleY="{Binding ZoomFactor}"/>
+                        <TranslateTransform x:Name="PanTransform"/>
+                    </TransformGroup>
+                </Image.RenderTransform>
+            </Image>
+
+            <TextBlock Text="Lädt …" Foreground="{DynamicResource SpeedMuted}" FontSize="15"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding CurrentPhoto.DisplayImage, Converter={StaticResource NullToVisible}}"/>
+
+            <!-- Bewertung des aktuellen Bildes -->
+            <Border x:Name="RatingPill" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="22" CornerRadius="15" Padding="12,6">
+                <StackPanel Orientation="Horizontal">
+                    <ui:Icon x:Name="PillIcon" Size="15" StrokeWidth="2.2" Foreground="White">
+                        <ui:Icon.Style>
+                            <Style TargetType="ui:Icon">
+                                <Setter Property="Kind" Value="clock"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CurrentPhoto.Rating}" Value="Pick">
+                                        <Setter Property="Kind" Value="check"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding CurrentPhoto.Rating}" Value="Reject">
+                                        <Setter Property="Kind" Value="x"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding CurrentPhoto.Rating}" Value="Maybe">
+                                        <Setter Property="Kind" Value="maybe"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ui:Icon.Style>
+                    </ui:Icon>
+                    <TextBlock Text="{Binding CurrentPhoto.RatingLabel}" Foreground="White" FontWeight="SemiBold" Margin="7,0,0,0"/>
+                </StackPanel>
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="#80000000"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CurrentPhoto.Rating}" Value="Pick">
+                                <Setter Property="Background" Value="{DynamicResource Pick}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding CurrentPhoto.Rating}" Value="Reject">
+                                <Setter Property="Background" Value="{DynamicResource Reject}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding CurrentPhoto.Rating}" Value="Maybe">
+                                <Setter Property="Background" Value="{DynamicResource Maybe}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+            </Border>
+
+            <!-- Hinweis: nur Platzhalter (Thumbnail) sichtbar -->
+            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="22" CornerRadius="10" Padding="9,4"
+                    Background="#66000000"
+                    Visibility="{Binding CurrentPhoto.IsPreviewLoaded, Converter={StaticResource InvBoolToVis}}">
+                <TextBlock Text="Vorschau lädt" FontSize="11" Foreground="{DynamicResource SpeedMuted}"/>
+            </Border>
+
+            <!-- Zoom-Anzeige -->
+            <Border x:Name="ZoomBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="22" CornerRadius="10" Padding="9,4"
+                    Background="#66000000" Visibility="Collapsed">
+                <TextBlock x:Name="ZoomText" FontSize="12" Foreground="White"/>
+            </Border>
+
+            <!-- Kurzes Aufblinken nach der Bewertung -->
+            <Border x:Name="Flash" Width="112" Height="112" CornerRadius="56" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Opacity="0" IsHitTestVisible="False" Background="{DynamicResource Pick}" RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="FlashScale" ScaleX="1" ScaleY="1"/>
+                </Border.RenderTransform>
+                <ui:Icon x:Name="FlashIcon" Kind="check" Size="56" StrokeWidth="2.6" Foreground="White" HorizontalAlignment="Center"/>
+            </Border>
+
+            <!-- Fertig -->
+            <Border Style="{StaticResource Card}" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="34,28" MinWidth="360"
+                    Visibility="{Binding IsDone, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <Border Width="58" Height="58" CornerRadius="29" Background="{DynamicResource PickSoft}" HorizontalAlignment="Center">
+                        <ui:Icon Kind="check" Size="30" StrokeWidth="2.4" Foreground="{DynamicResource Pick}" HorizontalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="Durch!" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,14,0,0"
+                               Foreground="{DynamicResource TextStrong}"/>
+                    <TextBlock HorizontalAlignment="Center" Margin="0,4,0,18" Foreground="{DynamicResource TextSecondary}">
+                        <Run Text="{Binding PickCount, Mode=OneWay}"/><Run Text=" passen · "/><Run Text="{Binding RejectCount, Mode=OneWay}"/><Run Text=" raus · "/><Run Text="{Binding MaybeCount, Mode=OneWay}"/><Run Text=" vielleicht · "/><Run Text="{Binding UnratedCount, Mode=OneWay}"/><Run Text=" offen"/>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Command="{Binding PreviousCommand}" Margin="0,0,8,0" ToolTip="Zurück zum letzten Bild (←)">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Icon Kind="arrow-left" Size="15"/>
+                                <TextBlock Text="Zurück" Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding RestartSpeedCommand}" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Icon Kind="refresh" Size="15"/>
+                                <TextBlock Text="Von vorn" Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource MaybeButton}" Command="{Binding StartMaybeRoundCommand}" Margin="0,0,8,0"
+                                Visibility="{Binding HasMaybes, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Zweite Runde: nur die „Vielleicht“-Bilder sichten">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Icon Kind="maybe" Size="15" StrokeWidth="2.2"/>
+                                <TextBlock Text="Vielleicht-Runde" Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding ExitSpeedCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Icon Kind="grid" Size="15"/>
+                                <TextBlock Text="Zur Übersicht" Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ============================================ Griff zum Vergrößern der Timeline -->
+        <Thumb x:Name="TimelineGrip" Grid.Row="2" Height="9" Cursor="SizeNS" ToolTip="Ziehen: Timeline-Größe ändern">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0">
+                        <Border Width="42" Height="4" CornerRadius="2" Background="{DynamicResource BorderStrong}" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+
+        <!-- ============================================ Bewertungsleiste + Timeline -->
+        <Border Grid.Row="3" Background="{DynamicResource SurfaceBg}" Padding="12,2,12,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,2,0,10">
+                    <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Left">
+                        <Run Text="← →  blättern   ·   Strg+Z  zurück   ·   Z halten  Lupe   ·   F11  Vollbild"/>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <Button Style="{StaticResource SpeedActionButton}" Command="{Binding RateRejectCommand}" MinWidth="170"
+                                BorderBrush="{DynamicResource Reject}" Tag="{DynamicResource RejectSoft}" ToolTip="Raus – passt nicht">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Icon Kind="x" Size="18" StrokeWidth="2.4" Foreground="{DynamicResource Reject}"/>
+                                <TextBlock Text="Raus" Margin="8,0,10,0"/>
+                                <Border Background="{DynamicResource SegBg}" CornerRadius="5" Padding="7,1">
+                                    <TextBlock x:Name="RejectKey" Text="A" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SpeedActionButton}" Command="{Binding RateMaybeCommand}" MinWidth="130" Margin="10,0,0,0"
+                                BorderBrush="{DynamicResource Maybe}" Tag="{DynamicResource MaybeSoft}" ToolTip="Vielleicht – später in einer zweiten Runde entscheiden">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Icon Kind="maybe" Size="18" StrokeWidth="2.4" Foreground="{DynamicResource Maybe}"/>
+                                <TextBlock Text="Vielleicht" Margin="8,0,10,0"/>
+                                <Border Background="{DynamicResource SegBg}" CornerRadius="5" Padding="7,1">
+                                    <TextBlock x:Name="MaybeKey" Text="S" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Command="{Binding UndoCommand}" Margin="10,0" Padding="10"
+                                ToolTip="Rückgängig (Strg+Z) – Bild kommt wieder zur Auswahl">
+                            <ui:Icon Kind="undo" Size="20"/>
+                        </Button>
+                        <Button Style="{StaticResource SpeedActionButton}" Command="{Binding RatePickCommand}" MinWidth="170"
+                                BorderBrush="{DynamicResource Pick}" Tag="{DynamicResource PickSoft}" ToolTip="Passt">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Icon Kind="check" Size="18" StrokeWidth="2.4" Foreground="{DynamicResource Pick}"/>
+                                <TextBlock Text="Passt" Margin="8,0,10,0"/>
+                                <Border Background="{DynamicResource SegBg}" CornerRadius="5" Padding="7,1">
+                                    <TextBlock x:Name="PickKey" Text="D" FontSize="12" Foreground="{DynamicResource TextSecondary}"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <ItemsControl x:Name="Timeline" Grid.Row="1" ItemsSource="{Binding TimelineSlots}" HorizontalAlignment="Center"
+                              Focusable="False" RenderOptions.BitmapScalingMode="HighQuality">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.SlotClickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}" Focusable="False" Cursor="Hand" Margin="4,0">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <ContentPresenter/>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <Grid x:Name="SlotRoot" RenderTransformOrigin="0.5,0.62">
+                                    <Grid.RenderTransform>
+                                        <ScaleTransform ScaleX="0.86" ScaleY="0.86"/>
+                                    </Grid.RenderTransform>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Leuchten hinter dem aktuellen Bild -->
+                                    <Border x:Name="Glow" CornerRadius="12" Margin="-4,-2,-4,-7" Background="{DynamicResource TimelineGlow}"
+                                            Visibility="Collapsed">
+                                        <Border.Effect>
+                                            <BlurEffect Radius="14"/>
+                                        </Border.Effect>
+                                    </Border>
+
+                                    <Border x:Name="Frame" CornerRadius="9" BorderThickness="2" BorderBrush="Transparent"
+                                            Background="{DynamicResource ImageBg}"
+                                            Width="{Binding DataContext.TimelineSlotWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            Height="{Binding DataContext.TimelineHeight, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                        <Border CornerRadius="7">
+                                            <Border.Background>
+                                                <ImageBrush ImageSource="{Binding Photo.SmallImage}" Stretch="UniformToFill"/>
+                                            </Border.Background>
+                                        </Border>
+                                    </Border>
+
+                                    <!-- Bewertungsbalken -->
+                                    <Border x:Name="RateBar" Height="5" CornerRadius="2.5" Margin="10,0,10,6" VerticalAlignment="Bottom"
+                                            Background="Transparent"/>
+
+                                    <!-- Markierung unter dem aktuellen Bild -->
+                                    <Border x:Name="CurrentMark" Grid.Row="1" Height="4" Width="44" CornerRadius="2" Margin="0,7,0,0"
+                                            Background="{DynamicResource TimelineCurrent}" Visibility="Hidden"/>
+                                </Grid>
+                            </Button>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding HasPhoto}" Value="False">
+                                    <Setter TargetName="SlotRoot" Property="Visibility" Value="Hidden"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPast}" Value="False">
+                                    <Setter TargetName="SlotRoot" Property="Opacity" Value="0.8"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPast}" Value="True">
+                                    <Setter TargetName="SlotRoot" Property="Opacity" Value="0.45"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Photo.Rating}" Value="Pick">
+                                    <Setter TargetName="RateBar" Property="Background" Value="{DynamicResource Pick}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Photo.Rating}" Value="Reject">
+                                    <Setter TargetName="RateBar" Property="Background" Value="{DynamicResource Reject}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Photo.Rating}" Value="Maybe">
+                                    <Setter TargetName="RateBar" Property="Background" Value="{DynamicResource Maybe}"/>
+                                </DataTrigger>
+                                <Trigger SourceName="SlotRoot" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="SlotRoot" Property="Opacity" Value="1"/>
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter TargetName="SlotRoot" Property="Opacity" Value="1"/>
+                                    <Setter TargetName="SlotRoot" Property="RenderTransform" Value="{x:Null}"/>
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource TimelineCurrent}"/>
+                                    <Setter TargetName="Frame" Property="BorderThickness" Value="3.5"/>
+                                    <Setter TargetName="Glow" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="CurrentMark" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

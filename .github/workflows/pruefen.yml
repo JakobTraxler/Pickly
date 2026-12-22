@@ -1,0 +1,79 @@
+# Startet das echte Programm auf einem Windows-Rechner von GitHub, bedient es und macht die Screenshots für die README.
+# Manuell gestartet wird zusätzlich das Update geprüft: alte Version installieren → Pickly aktualisiert sich selbst.
+name: Pickly prüfen
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "installer/**", "tools/**", ".github/workflows/pruefen.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  programm:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Testfotos erzeugen
+        run: |
+          pip install numpy pillow
+          python tools/demo_fotos.py C:\Fotos\Bergtour 36
+      - name: Bauen
+        run: dotnet publish src/UltraFastRawCuller.App/UltraFastRawCuller.App.csproj -c Release -r win-x64 --self-contained true -p:Automation=true -o publish
+      - name: Bedienen und Screenshots machen
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
+          $p = Start-Process publish\Pickly.exe -ArgumentList '--shots','C:\Fotos\Bergtour',"$pwd\shots" -PassThru
+          $ok = $p.WaitForExit(180000)
+          $data = "$env:LOCALAPPDATA\Pickly"
+          foreach ($f in 'automation.log','error.log','load-errors.log') { if (Test-Path "$data\$f") { "== $f"; Get-Content "$data\$f" } }
+          if (-not $ok) { $p.Kill(); throw 'Pickly hat nicht beendet' }
+          if ($p.ExitCode -ne 0) { throw "Pickly endete mit $($p.ExitCode)" }
+          if (Test-Path "$data\error.log") { throw 'Es gab Fehler, siehe error.log' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+
+  update:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Alte Version bauen und installieren
+        shell: pwsh
+        run: |
+          dotnet publish src/UltraFastRawCuller.App/UltraFastRawCuller.App.csproj -c Release -r win-x64 --self-contained true -p:Automation=true -p:Version=2.0.9 -o publish
+          choco install innosetup -y --no-progress | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DMyAppVersion=2.0.9" installer\Pickly.iss
+          Start-Process installer\Output\Pickly-Setup-2.0.9.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER' -Wait
+      - name: Pickly aktualisiert sich selbst
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Pickly\Pickly.exe"
+          "Vorher: $((Get-Item $exe).VersionInfo.FileVersion)"
+          $old = Start-Process $exe -ArgumentList '--test-update' -PassThru
+          $version = ''; $neu = $null
+          foreach ($i in 1..60) {
+            Start-Sleep 3
+            $version = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.FileVersion
+            $neu = Get-Process Pickly -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $old.Id }
+            if ($version -and $version -ne '2.0.9.0' -and $neu) { break }
+          }
+          Get-Content "$env:LOCALAPPDATA\Pickly\automation.log"
+          "Nachher: $version, läuft wieder: $([bool]$neu)"
+          if ($version -eq '2.0.9.0' -or -not $neu) { throw 'Update hat nicht funktioniert' }

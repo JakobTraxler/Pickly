@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+artifacts/
+publish/
+*.log
+installer/Output/
+__pycache__/
+shots/

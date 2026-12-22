@@ -1,0 +1,60 @@
+<Window x:Class="UltraFastRawCuller.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:UltraFastRawCuller.App.Views"
+        xmlns:ui="clr-namespace:UltraFastRawCuller.App.Controls"
+        Title="Pickly" Icon="/Assets/pickly.ico"
+        Height="920" Width="1500" MinHeight="560" MinWidth="900"
+        Background="{DynamicResource WindowBg}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="270" MinWidth="0" MaxWidth="480"/>
+            <ColumnDefinition x:Name="SplitterColumn" Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Seitenleiste -->
+        <views:SidebarView x:Name="Sidebar" Grid.Column="0"/>
+
+        <GridSplitter x:Name="SidebarSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Cursor="SizeWE"
+                      Background="Transparent" Margin="-2,0,-2,0"/>
+
+        <!-- Inhalt -->
+        <Grid Grid.Column="2">
+            <views:GalleryView x:Name="Gallery" Visibility="{Binding IsGalleryMode, Converter={StaticResource BoolToVis}}"/>
+            <views:SpeedView x:Name="Speed" Visibility="{Binding IsSpeedMode, Converter={StaticResource BoolToVis}}"/>
+
+            <!-- Ladebalken oben -->
+            <ProgressBar VerticalAlignment="Top" Height="3" IsIndeterminate="True"
+                         Foreground="{DynamicResource Accent}" Background="Transparent"
+                         Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+
+            <!-- Toast (Quittly-Tooltip-Stil) -->
+            <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,26"
+                    Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="16,10,8,10" MaxWidth="720"
+                    Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVis}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="20" ShadowDepth="3" Opacity="0.25" Color="Black"/>
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding ToastMessage}" Foreground="{DynamicResource ToastText}" VerticalAlignment="Center"
+                               TextWrapping="Wrap" MaxWidth="560"/>
+                    <Button Content="{Binding ToastActionText}" Command="{Binding ToastActionCommand}" Margin="14,0,0,0"
+                            Style="{StaticResource GhostButton}" Foreground="{DynamicResource AccentBorderSoft}" Padding="10,4"
+                            FontWeight="SemiBold"
+                            Visibility="{Binding HasToastAction, Converter={StaticResource BoolToVis}}"/>
+                    <Button Command="{Binding HideToastCommand}" Style="{StaticResource GhostButton}" Padding="6" Margin="4,0,0,0"
+                            ToolTip="Schließen">
+                        <ui:Icon Kind="x" Size="14" Foreground="#FF9CA3AF"/>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
