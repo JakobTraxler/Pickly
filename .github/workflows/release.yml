@@ -1,0 +1,67 @@
+# Baut den Windows-Installer und veröffentlicht ihn unter „Releases“.
+# Läuft automatisch, sobald auf „main“ eine neue Versionsnummer hochgeladen wird
+# (src/UltraFastRawCuller.App/UltraFastRawCuller.App.csproj → <Version>), oder manuell unter „Actions“.
+# Pickly sucht beim Start hier nach Updates.
+name: Pickly bauen & veröffentlichen
+on:
+  push:
+    branches: [main]
+    paths: ["src/UltraFastRawCuller.App/UltraFastRawCuller.App.csproj", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version prüfen
+        id: v
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content src\UltraFastRawCuller.App\UltraFastRawCuller.App.csproj)
+          $v = $xml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $da = git ls-remote --tags origin "refs/tags/v$v"
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "neu=$(if ($da) { 'false' } else { 'true' })" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-dotnet@v4
+        if: steps.v.outputs.neu == 'true'
+        with:
+          dotnet-version: 8.0.x
+      - name: Programm und Installer bauen
+        if: steps.v.outputs.neu == 'true'
+        shell: pwsh
+        run: |
+          dotnet publish src\UltraFastRawCuller.App\UltraFastRawCuller.App.csproj -c Release -r win-x64 --self-contained true -o publish
+          if ($LASTEXITCODE) { throw 'Build fehlgeschlagen' }
+          choco install innosetup -y --no-progress | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DMyAppVersion=${{ steps.v.outputs.version }}" installer\Pickly.iss
+          if ($LASTEXITCODE) { throw 'Installer fehlgeschlagen' }
+      - name: Installer kurz testen
+        if: steps.v.outputs.neu == 'true'
+        shell: pwsh
+        run: |
+          Start-Process "installer\Output\Pickly-Setup-${{ steps.v.outputs.version }}.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER' -Wait
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\Pickly\Pickly.exe" -PassThru
+          Start-Sleep 12
+          if ($p.HasExited) { throw 'Pickly startet nicht' }
+          if (Test-Path "$env:LOCALAPPDATA\Pickly\error.log") { Get-Content "$env:LOCALAPPDATA\Pickly\error.log"; throw 'Fehler beim Start' }
+          $p.Kill()
+      - name: Veröffentlichen
+        if: steps.v.outputs.neu == 'true'
+        shell: pwsh
+        run: |
+          $v = '${{ steps.v.outputs.version }}'
+          $text = Get-Content CHANGELOG.md -Raw -Encoding utf8
+          $m = [regex]::Match($text, "(?ms)^## $([regex]::Escape($v))\b[^\n]*\n(.*?)(?=^## |\z)")
+          $notes = $m.Groups[1].Value.Trim() + "`n`n**Download:** ``Pickly-Setup-$v.exe`` (Windows 10/11, 64 Bit)"
+          [IO.File]::WriteAllText("$pwd\notes.md", $notes)
+          gh release create "v$v" "installer\Output\Pickly-Setup-$v.exe" --title "Pickly $v" --notes-file notes.md --target $env:GITHUB_SHA --latest
+          if ($LASTEXITCODE) { throw 'Veröffentlichen fehlgeschlagen' }

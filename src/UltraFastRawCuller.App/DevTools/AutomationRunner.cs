@@ -83,15 +83,18 @@ public static class AutomationRunner
         await SaveAsync(window, vm, output, "sichten-dunkel");
 
         vm.LeaveSpeed();
-        await Task.Delay(2500);
-        await SaveAsync(window, vm, output, "uebersicht-dunkel");
+        await Task.Delay(1500);
         vm.ToggleThemeCommand.Execute(null);
-        await SaveAsync(window, vm, output, "uebersicht-hell");
-
+        vm.ClearSelection();
         vm.Filter = PhotoFilter.Pick;
         await Task.Delay(1500);
         await SaveAsync(window, vm, output, "filter-passt");
-        vm.Filter = PhotoFilter.All;
+        vm.Filter = PhotoFilter.All; // Filterwechsel springt wieder nach oben
+        await Task.Delay(1500);
+        await SaveAsync(window, vm, output, "uebersicht-hell");
+        vm.ToggleThemeCommand.Execute(null);
+        await SaveAsync(window, vm, output, "uebersicht-dunkel");
+        vm.ToggleThemeCommand.Execute(null);
 
         vm.OfferUpdate(new Core.Updates.UpdateInfo(new Version(9, 9, 9), "", Core.Updates.UpdateService.ReleasesPage,
             "Pickly-Setup.exe", "https://example.invalid", 1, new string('0', 64)));
