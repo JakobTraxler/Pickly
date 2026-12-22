@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # nur für den Zweig „screenshots“
 
 jobs:
   programm:
@@ -44,6 +44,16 @@ jobs:
         with:
           name: screenshots
           path: shots
+      - name: Screenshots auf den Zweig „screenshots“ legen
+        shell: bash
+        run: |
+          mkdir -p docs/screenshots && cp shots/*.png docs/screenshots/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B screenshots
+          git add docs/screenshots
+          git commit -m "Screenshots aktualisiert" || exit 0
+          git push -f origin screenshots
 
   update:
     if: github.event_name == 'workflow_dispatch'
