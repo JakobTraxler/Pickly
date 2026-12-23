@@ -167,7 +167,10 @@ public partial class SpeedView : UserControl
         }
         else
         {
-            ZoomText.Text = $"{_vm.ZoomFactor * 100:0} %";
+            // Wie in Lightroom: 100 % = ein Bildpunkt der Kamera auf einem Bildschirmpunkt.
+            double shown = Math.Max(MainImage.ActualWidth, MainImage.ActualHeight) * VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double percent = _vm.FullLongSide > 0 && shown > 0 ? _vm.ZoomFactor * shown / _vm.FullLongSide : _vm.ZoomFactor;
+            ZoomText.Text = $"{percent * 100:0} %";
             ZoomBadge.Visibility = Visibility.Visible;
             ImageHost.Cursor = Cursors.SizeAll;
             ClampPan();

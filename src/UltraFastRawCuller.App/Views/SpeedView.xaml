@@ -279,10 +279,18 @@
                 </Grid.RowDefinitions>
 
                 <Grid Margin="0,2,0,10">
-                    <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Left">
-                        <Run Text="← →  blättern   ·   Strg+Z  zurück   ·   Z halten  100 %   ·   I  Infos   ·   J  Belichtung"/>
-                    </TextBlock>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextMuted}" Margin="0,0,16,0"
+                               TextWrapping="Wrap" LineHeight="17"
+                               Text="← →  blättern  ·  Strg+Z  zurück  ·  Z halten  100 %"/>
+                    <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource TextMuted}" Margin="16,0,0,0"
+                               TextWrapping="Wrap" LineHeight="17" TextAlignment="Right"
+                               Text="V  Serie  ·  I  Infos  ·  J  Belichtung  ·  F11  Vollbild"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center">
                         <Button Style="{StaticResource SpeedActionButton}" Command="{Binding RateRejectCommand}" MinWidth="170"
                                 BorderBrush="{DynamicResource Reject}" Tag="{DynamicResource RejectSoft}" ToolTip="Raus – passt nicht">
                             <StackPanel Orientation="Horizontal">

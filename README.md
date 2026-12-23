@@ -31,13 +31,23 @@ Abschalten kannst du das in den Einstellungen.
 **Sichten**
 - Großes Bild mit Timeline, das aktuelle Bild steht immer in der Mitte
 - Grenzfälle auf „Vielleicht“ setzen und am Ende in einer kurzen zweiten Runde entscheiden
-- Lupe und Zoom, Vollbild, mehrfaches Rückgängig
+- Lupe bei 100 % in voller Auflösung, um die Schärfe zu beurteilen
+- Serien nebeneinander vergleichen und mit einer Taste das beste behalten
+- Aufnahmedaten mit Histogramm, Warnung für über- und unterbelichtete Stellen
+- Vollbild, mehrfaches Rückgängig
+
+![Serie vergleichen](docs/screenshots/serie.png)
+
+**Direkt von der Speicherkarte**
+- Karte einstecken, sichten, nur die guten Bilder auf den PC kopieren
+- Jede Kopie wird geprüft, auf der Karte verändert Pickly nichts
 
 **Übersicht**
 - Filter nach Passt, Raus, Vielleicht und Unbewertet, Kachelgröße stufenlos einstellbar
 - Mehrfachauswahl mit Strg und Umschalt, Doppelklick sichtet ab diesem Bild weiter
 - Passende oder aussortierte Bilder in Unterordner verschieben oder in den Papierkorb legen
-- RAW+JPG zählt als ein Bild, zugehörige JPG- und XMP-Dateien wandern mit
+- Verschieben lässt sich mit Strg+Z zurücknehmen
+- RAW+JPG zählt als ein Bild, zugehörige JPG-, XMP- und ACR-Dateien wandern mit
 
 **Lightroom**
 - Übergibt Bilder an das neue Lightroom, Classic oder ein Programm deiner Wahl
@@ -54,8 +64,8 @@ Abschalten kannst du das in den Einstellungen.
 ## Warum ist das so schnell?
 
 Jede RAW-Datei enthält bereits ein fertiges Vorschau-JPEG. Pickly liest genau dieses Bild, statt die vollen Sensordaten zu entwickeln,
-und lädt die nächsten Bilder schon im Voraus. Zum Aussortieren reicht das. Für eine Schärfekontrolle auf Pixelebene ist
-die Vorschau je nach Kamera zu klein.
+und lädt die nächsten Bilder schon im Voraus. Bei einer 85 MB großen Sony-Datei sind das nur etwa 0,3 MB, deshalb klappt es auch
+direkt von der Speicherkarte. Erst wenn du mit Z auf 100 % gehst, entwickelt Pickly dieses eine Bild in voller Auflösung.
 
 | Kamera | Format | Stand |
 |---|---|---|
@@ -77,9 +87,12 @@ Klappt es mit deiner Kamera nicht? Dann gern ein [Issue](../../issues) mit Kamer
 | D / A oder P / X | Passt / Raus | Auswahl: Passt / Raus |
 | S | Vielleicht | Auswahl: Vielleicht |
 | ← → | Blättern | Auswahl bewegen |
-| Strg+Z | Rückgängig, Bild kommt zurück | Rückgängig |
+| Strg+Z | Rückgängig, Bild kommt zurück | Rückgängig (auch Verschieben) |
 | U oder Rücktaste | Bewertung löschen | Bewertung löschen |
-| Z | halten: Lupe, tippen: Zoom an/aus | – |
+| Z | halten: Lupe 100 %, tippen: Zoom an/aus | – |
+| V | Serie vergleichen (Eingabe: das beste, Rest raus) | – |
+| I | Aufnahmedaten ein/aus | Aufnahmedaten ein/aus |
+| J | Belichtungswarnung | – |
 | Leertaste | Zur Übersicht | Sichten starten |
 | Entf | Raus | In den Papierkorb |
 | F11 | Vollbild | Vollbild |

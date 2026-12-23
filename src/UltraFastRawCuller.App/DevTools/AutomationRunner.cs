@@ -101,7 +101,7 @@ public static class AutomationRunner
         await SaveAsync(window, vm, output, "sichten-dunkel");
 
         // ---- Belichtungswarnung
-        vm.NavigateTo(9);
+        vm.NavigateTo(6);
         Press(vm, null, Key.J);
         Check(await WaitFor(() => vm.ClippingOverlay is not null), "Belichtungswarnung", log);
         await SaveAsync(window, vm, output, "belichtung");
