@@ -1,0 +1,85 @@
+<UserControl x:Class="UltraFastRawCuller.App.Views.CompareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:UltraFastRawCuller.App.Controls">
+    <Grid Background="{DynamicResource SpeedBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ItemsControl ItemsSource="{Binding CompareItems}" Margin="10,10,10,4" Focusable="False" RenderOptions.BitmapScalingMode="HighQuality">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="{Binding CompareColumns}"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border x:Name="Frame" Margin="5" CornerRadius="10" BorderThickness="3" BorderBrush="Transparent" Background="#14FFFFFF"
+                            Cursor="Hand" MouseLeftButtonDown="OnItemMouseDown">
+                        <Grid>
+                            <Image Source="{Binding Photo.DisplayImage}" Stretch="Uniform" Margin="4"/>
+
+                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" CornerRadius="9" Padding="9,3" Background="#99000000">
+                                <TextBlock Text="{Binding Position}" FontSize="12" FontWeight="SemiBold" Foreground="White"/>
+                            </Border>
+
+                            <Border x:Name="Badge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Width="28" Height="28" CornerRadius="14"
+                                    BorderBrush="White" BorderThickness="1.5" Visibility="Collapsed">
+                                <ui:Icon x:Name="BadgeIcon" Kind="check" Size="15" StrokeWidth="2.6" Foreground="White" HorizontalAlignment="Center"/>
+                            </Border>
+
+                            <Button x:Name="Best" Style="{StaticResource PickButton}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="12"
+                                    Padding="14,7" Focusable="False" Visibility="Hidden"
+                                    Command="{Binding DataContext.CompareBestOfCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}" ToolTip="Dieses passt, alle anderen der Serie raus (Eingabetaste)">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:Icon Kind="check" Size="15" StrokeWidth="2.4"/>
+                                    <TextBlock Text="Das beste" Margin="7,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Photo.Rating}" Value="Pick">
+                            <Setter TargetName="Badge" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Badge" Property="Background" Value="{DynamicResource Pick}"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Photo.Rating}" Value="Reject">
+                            <Setter TargetName="Badge" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Badge" Property="Background" Value="{DynamicResource Reject}"/>
+                            <Setter TargetName="BadgeIcon" Property="Kind" Value="x"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Photo.Rating}" Value="Maybe">
+                            <Setter TargetName="Badge" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Badge" Property="Background" Value="{DynamicResource Maybe}"/>
+                            <Setter TargetName="BadgeIcon" Property="Kind" Value="maybe"/>
+                        </DataTrigger>
+                        <Trigger SourceName="Frame" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Best" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsFocused}" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource TimelineCurrent}"/>
+                            <Setter TargetName="Best" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="14,9">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Command="{Binding ToggleCompareCommand}" Focusable="False" ToolTip="Zurück zum Einzelbild (V)">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:Icon Kind="arrow-left" Size="15"/>
+                        <TextBlock Text="Einzelbild" Margin="7,0,0,0"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock Text="{Binding CompareTitle}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextStrong}"/>
+                <TextBlock Text="← →  auswählen   ·   Eingabe  das beste, Rest raus   ·   ↑ ↓ S  einzeln bewerten   ·   V  zurück" Margin="18,0,12,0"
+                           VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

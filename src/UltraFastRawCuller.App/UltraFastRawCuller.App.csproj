@@ -11,7 +11,7 @@
     <AssemblyName>Pickly</AssemblyName>
     <ApplicationIcon>Assets\pickly.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <Product>Pickly</Product>
 
     <!-- Schnellerer Start / Laufzeit -->

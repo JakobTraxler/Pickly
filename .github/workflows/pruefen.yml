@@ -26,6 +26,8 @@ jobs:
         run: |
           pip install numpy pillow
           python tools/demo_fotos.py C:\Fotos\Bergtour 36
+          python tools/demo_fotos.py C:\Testkarte\DCIM\100MSDCF 5 40
+          python tools/demo_fotos.py C:\Testkarte\DCIM\101MSDCF 3 45
       - name: Bauen
         run: dotnet publish src/UltraFastRawCuller.App/UltraFastRawCuller.App.csproj -c Release -r win-x64 --self-contained true -p:Automation=true -o publish
       - name: Bedienen und Screenshots machen

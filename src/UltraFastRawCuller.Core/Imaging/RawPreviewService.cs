@@ -82,6 +82,41 @@ public sealed class RawPreviewService
         }
     }
 
+    /// <summary>
+    /// Volle Auflösung zum Beurteilen der Schärfe. Reihenfolge: große Vorschau in der Datei (viele neuere Kameras),
+    /// schneller Sony-Entwickler, sonst LibRaw (mehrere Sekunden). Liefert JPEG-Bytes ODER fertige Bildpunkte.
+    /// </summary>
+    /// <param name="look">Kleine Kamera-Vorschau als Vorbild für Helligkeit und Farben.</param>
+    public (PreviewJpeg? Jpeg, PixelImage? Pixels) GetFullResolution(string filePath, long modifiedTicks, PixelImage look)
+    {
+        if (FileFormats.IsJpeg(filePath))
+            return (GetPreview(filePath, int.MaxValue, modifiedTicks), null);
+
+        int orientation = 1;
+        if (FileFormats.IsRaw(filePath))
+        {
+            EmbeddedPreviewInfo? info = GetInfo(filePath, modifiedTicks);
+            orientation = info?.Orientation ?? 1;
+            if (info?.Largest is { LongSide: >= 4000 })
+                return (GetPreview(filePath, int.MaxValue, modifiedTicks), null);
+
+            if (filePath.EndsWith(".arw", StringComparison.OrdinalIgnoreCase) && SonyRawDecoder.TryDecode(filePath, look) is { } sony)
+                return (null, sony with { Orientation = orientation });
+        }
+
+        using var image = new MagickImage(filePath);
+        image.AutoOrient();
+        image.Depth = 8;
+        int width = (int)image.Width, height = (int)image.Height;
+        using IPixelCollection<byte> pixels = image.GetPixels();
+        if (pixels.ToByteArray(PixelMapping.BGR) is not { } bgr || bgr.Length != width * height * 3)
+            return (null, null);
+        var result = new PixelImage(bgr, width, height);
+        if (FileFormats.IsRaw(filePath))
+            ToneMatch.Apply(result, look);
+        return (null, result);
+    }
+
     /// <summary>Aufnahmeinfos für die Anzeige (Größe der eingebetteten Vorschau).</summary>
     public EmbeddedPreviewInfo? GetInfo(string filePath, long modifiedTicks)
     {

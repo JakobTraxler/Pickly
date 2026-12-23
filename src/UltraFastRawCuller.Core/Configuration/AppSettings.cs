@@ -47,6 +47,16 @@ public sealed class AppSettings
     public bool ConfirmDelete { get; set; } = true;
     public EndOfFolderBehavior EndOfFolderBehavior { get; set; } = EndOfFolderBehavior.Stop;
 
+    // --- Anzeige beim Sichten ---
+    public bool ShowInfoPanel { get; set; } = true;
+    public bool ShowClipping { get; set; }
+    /// <summary>Fotos, die höchstens so viele Sekunden auseinanderliegen, gehören zu einer Serie (0 = aus).</summary>
+    public int SeriesGapSeconds { get; set; } = 2;
+
+    // --- Speicherkarte ---
+    /// <summary>Ordner, in dem beim letzten Kopieren der neue Ordner angelegt wurde.</summary>
+    public string ImportRoot { get; set; } = "";
+
     // --- Updates ---
     public bool CheckForUpdates { get; set; } = true;
     /// <summary>Vom Nutzer übersprungene Version, z. B. „2.2.0“.</summary>
@@ -105,6 +115,8 @@ public sealed class AppSettings
         RecentFolders ??= new();
         LastFolder ??= "";
         EditorPath ??= "";
+        ImportRoot ??= "";
+        SeriesGapSeconds = Math.Clamp(SeriesGapSeconds, 0, 10);
         SkippedVersion ??= "";
         // einmalig: altes Standard-Gurkengrün (passte nicht zum Logo) -> Logo-Grün; danach frei wählbar
         if (SettingsVersion < 2 && Accent?.Equals("#4A8526", StringComparison.OrdinalIgnoreCase) == true)

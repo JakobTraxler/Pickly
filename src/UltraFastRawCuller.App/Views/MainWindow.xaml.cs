@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private MainViewModel? _vm;
     private bool _isFullscreen;
     private readonly RenderWatchdog _watchdog;
+    private readonly System.Windows.Threading.DispatcherTimer _cardTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
     private WindowState _stateBeforeFullscreen;
 
     public MainWindow()
@@ -33,6 +34,12 @@ public partial class MainWindow : Window
         DataContextChanged += (_, e) => Attach(e.NewValue as MainViewModel);
         SidebarSplitter.DragCompleted += (_, _) => App.Settings.SidebarWidth = SidebarColumn.ActualWidth;
         Loaded += (_, _) => _vm?.NotifyDpiChanged();
+        SourceInitialized += (_, _) => (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(OnWindowMessage);
+        _cardTimer.Tick += (_, _) =>
+        {
+            _cardTimer.Stop();
+            _ = _vm?.RefreshCardsAsync();
+        };
         DpiChanged += (_, _) => _vm?.NotifyDpiChanged();
         Closing += OnClosing;
 
@@ -41,6 +48,18 @@ public partial class MainWindow : Window
         ContentRendered += (_, _) => _watchdog.Start(TimeSpan.FromMilliseconds(1200));
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
         Closed += (_, _) => Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+    }
+
+    /// <summary>Windows meldet neue/entfernte Laufwerke – kurz warten, dann nach Speicherkarten sehen.</summary>
+    private IntPtr OnWindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int deviceChange = 0x0219;
+        if (message == deviceChange)
+        {
+            _cardTimer.Stop();
+            _cardTimer.Start();
+        }
+        return IntPtr.Zero;
     }
 
     private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
@@ -123,7 +142,7 @@ public partial class MainWindow : Window
             return;
 
         // Beim Sichten: Z halten = Lupe, kurz tippen = Zoom an/aus (Strg+Z bleibt Rückgängig)
-        if (_vm.IsSpeedMode && e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.None)
+        if (_vm.IsSpeedMode && !_vm.IsCompare && e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.None)
         {
             if (!e.IsRepeat)
                 Speed.LoupeDown();
@@ -198,6 +217,12 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_vm is { IsBusy: true } && !Dialogs.Confirm(this, "Pickly beenden", "Es werden gerade Bilder kopiert. Trotzdem beenden? Der Rest wird dann nicht kopiert.", "Beenden", danger: true))
+        {
+            e.Cancel = true;
+            return;
+        }
+
         AppSettings s = App.Settings;
         s.WindowMaximized = WindowState == WindowState.Maximized && !_isFullscreen;
         if (WindowState == WindowState.Normal)

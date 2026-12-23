@@ -24,7 +24,19 @@ public sealed partial class MainViewModel
             LeaveSpeed(scrollToLast: false);
 
         FolderPath = folder;
+        bool card = IsOnCard(folder);
+        if (_isCard != card)
+        {
+            _isCard = card;
+            OnPropertyChanged(nameof(IsCard));
+            OnPropertyChanged(nameof(IsNotCard));
+            OnPropertyChanged(nameof(MoveSelectionText));
+        }
+        OnPropertyChanged(nameof(BulkPickHint));
         IsLoading = true;
+        InfoPhoto = null;
+        ReleaseFull();
+        _resortPending = false;
         _loader.Reset();
         _cache.Clear();
         _heldPreviews.Clear();
@@ -41,8 +53,13 @@ public sealed partial class MainViewModel
 
         (List<FileOrganizer.ScannedFile> files, Dictionary<string, PhotoRating> ratings) = await Task.Run(() =>
         {
-            List<FileOrganizer.ScannedFile> scanned = FileOrganizer.ScanFolder(folder);
-            Dictionary<string, PhotoRating> stored = _ratings.LoadFolder(folder);
+            List<FileOrganizer.ScannedFile> scanned = FileOrganizer.ScanFolder(folder, recursive: card && IsCardRoot(folder));
+            var stored = new Dictionary<string, PhotoRating>(StringComparer.OrdinalIgnoreCase);
+            foreach (string directory in scanned.Select(f => Path.GetDirectoryName(f.Path) ?? folder).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                foreach ((string key, PhotoRating rating) in _ratings.LoadFolder(directory))
+                    stored[key] = rating;
+            }
             return (scanned, stored);
         });
 
@@ -52,11 +69,12 @@ public sealed partial class MainViewModel
         var photos = new List<PhotoItem>(files.Count);
         foreach (FileOrganizer.ScannedFile file in files)
         {
-            var photo = new PhotoItem(file.Path, file.Name, file.Size, file.LastWriteUtc, file.Companions);
-            if (ratings.TryGetValue(file.Path, out PhotoRating rating))
+            string key = card ? $"{file.Path}|{file.LastWriteUtc.Ticks}" : file.Path;
+            var photo = new PhotoItem(file.Path, file.Name, file.Size, file.LastWriteUtc, file.Companions) { RatingKey = key };
+            if (ratings.TryGetValue(key, out PhotoRating rating))
                 photo.Rating = rating;
             photos.Add(photo);
-            _byPath[file.Path] = photo;
+            _byPath[key] = photo;
         }
 
         _all = photos;
@@ -64,8 +82,13 @@ public sealed partial class MainViewModel
         RecountAll();
         IsLoading = false;
         RebuildGallery();
-        AddRecent(folder);
-        _settings.LastFolder = folder;
+        if (!card)
+        {
+            AddRecent(folder);
+            _settings.LastFolder = folder;
+        }
+        FolderLoaded?.Invoke(folder);
+        _ = ScanMetadataAsync(photos.ToList(), version);
 
         if (photos.Count == 0)
             ShowToast("In diesem Ordner sind keine unterstützten Bilder.");
@@ -73,8 +96,18 @@ public sealed partial class MainViewModel
 
     public Task RefreshAsync() => HasFolder ? LoadFolderAsync(FolderPath) : Task.CompletedTask;
 
+    /// <summary>Ein Ordner wurde fertig geladen (Pfad) – die Seitenleiste markiert ihn.</summary>
+    public event Action<string>? FolderLoaded;
+
+    /// <summary>In diesem Ordner sind Unterordner dazugekommen oder verschwunden.</summary>
+    public event Action<string>? FoldersChanged;
+
     private void AddRecent(string folder)
     {
+        // Unterordner eines schon gemerkten Ordners erscheinen dort zum Aufklappen, nicht als eigener Eintrag.
+        if (_settings.RecentFolders.Any(p => folder.StartsWith(p.TrimEnd('\\', '/') + "\\", StringComparison.OrdinalIgnoreCase)))
+            return;
+
         _settings.RecentFolders.RemoveAll(p => SamePath(p, folder));
         _settings.RecentFolders.Insert(0, folder);
         if (_settings.RecentFolders.Count > 6)
@@ -126,6 +159,11 @@ public sealed partial class MainViewModel
             {
                 int c = a.LastWriteTimeUtc.CompareTo(b.LastWriteTimeUtc);
                 return c != 0 ? c : string.Compare(a.FileName, b.FileName, StringComparison.OrdinalIgnoreCase);
+            },
+            PhotoSortMode.CaptureTime => static (a, b) =>
+            {
+                int c = (a.Meta?.CaptureTime ?? a.LastWriteTimeUtc.ToLocalTime()).CompareTo(b.Meta?.CaptureTime ?? b.LastWriteTimeUtc.ToLocalTime());
+                return c != 0 ? c : NaturalCompare(a.FileName, b.FileName);
             },
             PhotoSortMode.FileSize => static (a, b) => b.FileSizeBytes.CompareTo(a.FileSizeBytes),
             _ => static (a, b) => NaturalCompare(a.FileName, b.FileName),
@@ -362,7 +400,7 @@ public sealed partial class MainViewModel
         {
             if (photo.Rating == rating)
                 continue;
-            changes.Add(new RatingChange(photo.FilePath, photo.Rating, rating));
+            changes.Add(new RatingChange(photo.RatingKey, photo.Rating, rating));
             SetRatingDirect(photo, rating);
         }
         _ratings.Apply(changes);

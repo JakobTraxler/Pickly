@@ -51,6 +51,10 @@ public sealed partial class MainViewModel
         if (!_isSpeed)
             return;
 
+        CloseCompare();
+        ReleaseFull();
+        _zoom = 1.0;
+        OnPropertyChanged(nameof(ZoomFactor));
         _isSpeed = false;
         IsDone = false;
 
@@ -71,6 +75,11 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(IsSpeedMode));
         OnPropertyChanged(nameof(IsGalleryMode));
 
+        if (_resortPending)
+        {
+            _resortPending = false;
+            ApplySort();
+        }
         RebuildGallery(); // Filter kann sich durch neue Bewertungen geändert haben
         if (scrollToLast && _lastViewed is { GalleryIndex: >= 0 } last)
         {
@@ -114,12 +123,16 @@ public sealed partial class MainViewModel
             return;
 
         index = Math.Clamp(index, 0, _sequence.Count - 1);
+        CloseCompare();
+        if (!ReferenceEquals(_sequence[index], _fullPhoto))
+            ReleaseFull();
         _focus = index;
         IsDone = false;
         if (ZoomFactor != 1.0)
             ZoomFactor = 1.0;
         CurrentPhoto = _sequence[index];
         OnPropertyChanged(nameof(PositionText));
+        OnPropertyChanged(nameof(HasCurrentSeries));
         UpdateSpeedWindow();
     }
 
@@ -211,7 +224,7 @@ public sealed partial class MainViewModel
 
         if (photo.Rating != rating)
         {
-            _ratings.Apply(new[] { new RatingChange(photo.FilePath, photo.Rating, rating) });
+            _ratings.Apply(new[] { new RatingChange(photo.RatingKey, photo.Rating, rating) });
             SetRatingDirect(photo, rating);
             RaiseCounts();
         }
@@ -224,6 +237,12 @@ public sealed partial class MainViewModel
 
     public void Undo()
     {
+        if (_ratings.PendingMoveUndo is { } move)
+        {
+            _ = UndoMoveAsync(move);
+            return;
+        }
+
         IReadOnlyList<RatingChange>? undone = _ratings.Undo();
         if (undone is null)
         {
@@ -242,7 +261,12 @@ public sealed partial class MainViewModel
         }
         RaiseCounts();
 
-        if (_isSpeed)
+        if (_isCompare)
+        {
+            if (firstPhoto is not null)
+                FocusCompare(firstPhoto);
+        }
+        else if (_isSpeed)
         {
             // Das Bild kommt wieder zur Auswahl.
             if (firstPhoto is not null && firstPhoto.SequenceIndex >= 0)

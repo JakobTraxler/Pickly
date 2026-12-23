@@ -231,7 +231,15 @@
                             <StackPanel Grid.ColumnSpan="2">
                                 <CheckBox Content="Nach der Bewertung automatisch zum nächsten Bild" IsChecked="{Binding AutoAdvance}"/>
                                 <CheckBox Content="Vor dem Löschen nachfragen" IsChecked="{Binding ConfirmDelete}" Margin="0,10,0,0"/>
-                                <CheckBox Content="Zugehörige JPG/XMP-Dateien beim Verschieben mitnehmen" IsChecked="{Binding MoveCompanions}" Margin="0,10,0,0"/>
+                                <CheckBox Content="Zugehörige Dateien (JPG, XMP, ACR) beim Verschieben mitnehmen" IsChecked="{Binding MoveCompanions}" Margin="0,10,0,0"/>
+                                <DockPanel Margin="0,14,0,0">
+                                    <TextBlock Text="Serie: Bilder mit höchstens" VerticalAlignment="Center" Foreground="{DynamicResource TextBody}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SeriesGapText}" Width="40" TextAlignment="Right" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondary}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="Abstand" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{DynamicResource TextBody}"/>
+                                    <Slider Minimum="0" Maximum="10" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Margin="10,0,0,0"
+                                            Value="{Binding SeriesGapSeconds}" ToolTip="Sekunden zwischen zwei Aufnahmen; 0 schaltet die Serien-Erkennung aus"/>
+                                </DockPanel>
                             </StackPanel>
 
                             <TextBlock Grid.Row="1" Text="Am Ende der Bilder" Style="{StaticResource FieldLabel}" Margin="0,16,12,0"/>
@@ -315,7 +323,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                   Text="Fest belegt: Entf = Raus (beim Sichten) / Löschen (Übersicht), Strg+A = alle, Enter = ab Auswahl sichten, Z kurz = Zoom an/aus, Z halten = Lupe, Mausrad = Zoom, Pos1/Ende = erstes/letztes Bild. In der Übersicht bewegen die Pfeiltasten die Auswahl."/>
+                                   Text="Fest belegt: Entf = Raus (beim Sichten) / Löschen (Übersicht), Strg+A = alle, Enter = ab Auswahl sichten, Z kurz = Zoom an/aus, Z halten = Lupe 100 %, Mausrad = Zoom, V = Serie vergleichen, I = Infos, J = Belichtungswarnung, Pos1/Ende = erstes/letztes Bild. In der Übersicht bewegen die Pfeiltasten die Auswahl."/>
                     </StackPanel>
                 </Border>
 

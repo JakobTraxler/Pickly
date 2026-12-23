@@ -197,8 +197,9 @@ public partial class GalleryView : UserControl
             () => vm.OpenInEditorCommand.Execute(null)));
         menu.Items.Add(SidebarView.MenuItemFor("Im Explorer zeigen", "folder", "Teal", () => EditorLauncher.OpenInExplorer(vm.FolderPath, photo.FilePath)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(SidebarView.MenuItemFor("In Unterordner verschieben …" + suffix, "folder-move", "Teal", () => vm.MoveSelectionCommand.Execute(null)));
-        menu.Items.Add(SidebarView.MenuItemFor("In den Papierkorb" + suffix, "trash", "Reject", () => vm.DeleteSelectionCommand.Execute(null), "Entf"));
+        menu.Items.Add(SidebarView.MenuItemFor((vm.IsCard ? "Auf den PC kopieren …" : "In Unterordner verschieben …") + suffix, vm.IsCard ? "download" : "folder-move", "Teal", () => vm.MoveSelectionCommand.Execute(null)));
+        if (!vm.IsCard)
+            menu.Items.Add(SidebarView.MenuItemFor("In den Papierkorb" + suffix, "trash", "Reject", () => vm.DeleteSelectionCommand.Execute(null), "Entf"));
         menu.IsOpen = true;
         e.Handled = true;
     }
@@ -210,11 +211,19 @@ public partial class GalleryView : UserControl
         MainViewModel vm = _vm;
 
         var menu = new ContextMenu { PlacementTarget = MoreButton, Placement = PlacementMode.Bottom };
-        menu.Items.Add(SidebarView.MenuItemFor($"{MainViewModel.FotoCount(vm.PickCount)} nach „{App.Settings.PickFolderName}“ verschieben …", "folder-move", "Pick", () => vm.MovePicksCommand.Execute(null)));
-        menu.Items.Add(SidebarView.MenuItemFor($"{MainViewModel.FotoCount(vm.RejectCount)} nach „{App.Settings.RejectFolderName}“ verschieben …", "folder-move", "Reject", () => vm.MoveRejectsCommand.Execute(null)));
-        menu.Items.Add(SidebarView.MenuItemFor($"{MainViewModel.FotoCount(vm.RejectCount)} „Raus“ in den Papierkorb …", "trash", "Reject", () => vm.DeleteRejectsCommand.Execute(null)));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(SidebarView.MenuItemFor("Bewertungen als XMP schreiben", "tag", "Violet", () => vm.ExportXmpCommand.Execute(null)));
+        if (vm.IsCard)
+        {
+            menu.Items.Add(SidebarView.MenuItemFor($"{MainViewModel.FotoCount(vm.PickCount)} auf den PC kopieren …", "download", "Pick", () => vm.MovePicksCommand.Execute(null)));
+            menu.Items.Add(new Separator());
+        }
+        else
+        {
+            menu.Items.Add(SidebarView.MenuItemFor($"{MainViewModel.FotoCount(vm.PickCount)} nach „{App.Settings.PickFolderName}“ verschieben …", "folder-move", "Pick", () => vm.MovePicksCommand.Execute(null)));
+            menu.Items.Add(SidebarView.MenuItemFor($"{MainViewModel.FotoCount(vm.RejectCount)} nach „{App.Settings.RejectFolderName}“ verschieben …", "folder-move", "Reject", () => vm.MoveRejectsCommand.Execute(null)));
+            menu.Items.Add(SidebarView.MenuItemFor($"{MainViewModel.FotoCount(vm.RejectCount)} „Raus“ in den Papierkorb …", "trash", "Reject", () => vm.DeleteRejectsCommand.Execute(null)));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(SidebarView.MenuItemFor("Bewertungen als XMP schreiben", "tag", "Violet", () => vm.ExportXmpCommand.Execute(null)));
+        }
         menu.Items.Add(SidebarView.MenuItemFor("Alle auswählen", "check-square", "Accent", vm.SelectAll, "Strg + A"));
         menu.Items.Add(SidebarView.MenuItemFor("Neu einlesen", "refresh", "TextSecondary", () => vm.RefreshCommand.Execute(null), "F5"));
         menu.IsOpen = true;

@@ -40,7 +40,13 @@
             <StackPanel Grid.Row="1" Margin="76,14,22,0">
                 <TextBlock x:Name="InputLabel" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"
                            Margin="0,0,0,6" Visibility="Collapsed"/>
-                <TextBox x:Name="InputBox" Visibility="Collapsed" FontSize="14"/>
+                <DockPanel>
+                    <Button x:Name="BrowseButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,6" Click="OnBrowse" Visibility="Collapsed"
+                            ToolTip="Anderen Ordner auswählen">
+                        <ui:Icon Kind="folder-open" Size="16"/>
+                    </Button>
+                    <TextBox x:Name="InputBox" Visibility="Collapsed" FontSize="14"/>
+                </DockPanel>
                 <CheckBox x:Name="OptionBox" Margin="0,12,0,0" Visibility="Collapsed"/>
             </StackPanel>
 

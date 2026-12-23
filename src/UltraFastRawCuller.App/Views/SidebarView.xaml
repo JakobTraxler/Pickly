@@ -31,80 +31,33 @@
                 </StackPanel>
             </Button>
 
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,4,-6,0"
+            <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,4,-6,0"
                           Padding="0,0,6,0">
                 <StackPanel>
+                    <!-- Speicherkarten -->
+                    <StackPanel Visibility="{Binding Cards.Count, Converter={StaticResource ZeroToCollapsed}}">
+                        <TextBlock Text="SPEICHERKARTE" Style="{StaticResource SectionHeader}"/>
+                        <TreeView x:Name="CardTree" SelectedItemChanged="OnTreeSelectionChanged" PreviewMouseWheel="OnTreeMouseWheel"
+                                  VirtualizingPanel.IsVirtualizing="False"/>
+                    </StackPanel>
+
                     <!-- Favoriten -->
                     <TextBlock Text="FAVORITEN" Style="{StaticResource SectionHeader}"/>
                     <TextBlock Text="Mit dem ☆ oben rechts einen Ordner merken." FontSize="12" Foreground="{DynamicResource TextMuted}"
                                Margin="10,0,0,4" TextWrapping="Wrap"
                                Visibility="{Binding Favorites.Count, Converter={StaticResource ZeroToVis}}"/>
-                    <ListBox x:Name="FavoritesList" ItemsSource="{Binding Favorites}" ItemContainerStyle="{StaticResource NavListItem}"
-                             PreviewMouseLeftButtonUp="OnFolderEntryClick">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid ToolTip="{Binding Path}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ui:Icon Kind="star" Size="16" Filled="True" Foreground="{DynamicResource Amber}"/>
-                                    <StackPanel Grid.Column="1" Margin="9,0,0,0">
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="Medium"/>
-                                        <TextBlock Text="{Binding Parent}" FontSize="11" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                    <Button x:Name="RemoveFav" Grid.Column="2" Style="{StaticResource IconButton}" Padding="3" Visibility="Hidden"
-                                            ToolTip="Aus Favoriten entfernen"
-                                            Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding Path}">
-                                        <ui:Icon Kind="x" Size="13"/>
-                                    </Button>
-                                </Grid>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                        <Setter TargetName="RemoveFav" Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <TreeView x:Name="FavoritesTree" SelectedItemChanged="OnTreeSelectionChanged" PreviewMouseWheel="OnTreeMouseWheel"
+                              VirtualizingPanel.IsVirtualizing="False"/>
 
                     <!-- Zuletzt -->
                     <TextBlock Text="ZULETZT" Style="{StaticResource SectionHeader}"
                                Visibility="{Binding Recents.Count, Converter={StaticResource ZeroToCollapsed}}"/>
-                    <ListBox x:Name="RecentList" ItemsSource="{Binding Recents}" ItemContainerStyle="{StaticResource NavListItem}"
-                             PreviewMouseLeftButtonUp="OnFolderEntryClick">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid ToolTip="{Binding Path}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ui:Icon Kind="clock" Size="16" Foreground="{DynamicResource Blue}"/>
-                                    <TextBlock Grid.Column="1" Margin="9,0,0,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
-                                               VerticalAlignment="Center"/>
-                                    <Button x:Name="RemoveRecent" Grid.Column="2" Style="{StaticResource IconButton}" Padding="3" Visibility="Hidden"
-                                            ToolTip="Aus der Liste entfernen"
-                                            Command="{Binding DataContext.RemoveRecentCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding Path}">
-                                        <ui:Icon Kind="x" Size="13"/>
-                                    </Button>
-                                </Grid>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                        <Setter TargetName="RemoveRecent" Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <TreeView x:Name="RecentTree" SelectedItemChanged="OnTreeSelectionChanged" PreviewMouseWheel="OnTreeMouseWheel"
+                              VirtualizingPanel.IsVirtualizing="False"/>
 
                     <!-- Ordnerbaum -->
                     <TextBlock Text="ORDNER" Style="{StaticResource SectionHeader}"/>
-                    <TreeView x:Name="FolderTree" SelectedItemChanged="OnTreeSelectionChanged"
+                    <TreeView x:Name="FolderTree" SelectedItemChanged="OnTreeSelectionChanged" PreviewMouseWheel="OnTreeMouseWheel"
                               VirtualizingPanel.IsVirtualizing="False"/>
                 </StackPanel>
             </ScrollViewer>

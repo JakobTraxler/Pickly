@@ -16,6 +16,7 @@
             <ColumnDefinition x:Name="SidebarColumn" Width="270" MinWidth="0" MaxWidth="480"/>
             <ColumnDefinition x:Name="SplitterColumn" Width="Auto"/>
             <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 
         <!-- Seitenleiste -->
@@ -29,6 +30,19 @@
         <Grid Grid.Column="2">
             <views:GalleryView x:Name="Gallery" Visibility="{Binding IsGalleryMode, Converter={StaticResource BoolToVis}}"/>
             <views:SpeedView x:Name="Speed" Visibility="{Binding IsSpeedMode, Converter={StaticResource BoolToVis}}"/>
+
+            <!-- Kopieren von der Speicherkarte -->
+            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="22" Style="{StaticResource Card}" Padding="16,12" Width="320"
+                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Command="{Binding CancelBusyCommand}" Style="{StaticResource GhostButton}" Padding="8,3" FontSize="12"
+                                Content="Abbrechen"/>
+                        <TextBlock Text="{Binding BusyText}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextStrong}"/>
+                    </DockPanel>
+                    <ProgressBar Value="{Binding BusyPercent, Mode=OneWay}" Maximum="100" Height="7" Margin="0,9,0,0"/>
+                </StackPanel>
+            </Border>
 
             <!-- Ladebalken oben -->
             <ProgressBar VerticalAlignment="Top" Height="3" IsIndeterminate="True"
@@ -56,5 +70,8 @@
                 </StackPanel>
             </Border>
         </Grid>
+
+        <!-- Infospalte -->
+        <views:InfoPanel Grid.Column="3" Width="248" Visibility="{Binding IsInfoVisible, Converter={StaticResource BoolToVis}}"/>
     </Grid>
 </Window>

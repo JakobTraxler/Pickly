@@ -16,6 +16,7 @@ public enum PhotoFilter
 public enum PhotoSortMode
 {
     FileName,
+    CaptureTime,
     DateModified,
     FileSize,
 }
@@ -67,13 +68,14 @@ public sealed class TimelineSlot : ObservableObject
 /// <summary>Ordner in Favoriten / Zuletzt verwendet.</summary>
 public sealed class FolderEntry
 {
-    public FolderEntry(string path)
+    public FolderEntry(string path, string? displayName = null)
     {
         Path = path;
         string trimmed = path.TrimEnd('\\', '/');
         Name = System.IO.Path.GetFileName(trimmed);
         if (string.IsNullOrEmpty(Name))
             Name = trimmed;
+        Name = displayName ?? Name;
         Parent = System.IO.Path.GetDirectoryName(trimmed) ?? "";
     }
 

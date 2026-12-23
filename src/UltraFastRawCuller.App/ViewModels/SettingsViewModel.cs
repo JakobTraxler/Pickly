@@ -124,6 +124,13 @@ public sealed class SettingsViewModel : ObservableObject
     public bool ConfirmDelete { get => _draft.ConfirmDelete; set { _draft.ConfirmDelete = value; OnPropertyChanged(); } }
     public EndOfFolderBehavior EndOfFolderBehavior { get => _draft.EndOfFolderBehavior; set { _draft.EndOfFolderBehavior = value; OnPropertyChanged(); } }
 
+    public int SeriesGapSeconds
+    {
+        get => _draft.SeriesGapSeconds;
+        set { _draft.SeriesGapSeconds = Math.Clamp(value, 0, 10); OnPropertyChanged(); OnPropertyChanged(nameof(SeriesGapText)); }
+    }
+    public string SeriesGapText => _draft.SeriesGapSeconds == 0 ? "aus" : $"{_draft.SeriesGapSeconds} s";
+
     // --- Aussortieren
     public string PickFolderName { get => _draft.PickFolderName; set { _draft.PickFolderName = value; OnPropertyChanged(); } }
     public string RejectFolderName { get => _draft.RejectFolderName; set { _draft.RejectFolderName = value; OnPropertyChanged(); } }
