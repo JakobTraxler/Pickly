@@ -99,6 +99,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<FolderEntry> Recents { get; } = new();
 
     public AppSettings Settings => _settings;
+#if AUTOMATION
+    internal IReadOnlyList<PhotoItem> AllPhotos => _all;
+#endif
 
     public string FolderPath
     {
@@ -186,7 +189,8 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<SortOption> SortOptions { get; } = new[]
     {
         new SortOption("Dateiname", PhotoSortMode.FileName),
-        new SortOption("Datum", PhotoSortMode.DateModified),
+        new SortOption("Aufnahmezeit", PhotoSortMode.CaptureTime),
+        new SortOption("Änderungsdatum", PhotoSortMode.DateModified),
         new SortOption("Dateigröße", PhotoSortMode.FileSize),
     };
 
@@ -248,9 +252,13 @@ public sealed partial class MainViewModel : ObservableObject
     public string SelectionText => _selection.Count == 1 ? "1 Bild ausgewählt" : $"{_selection.Count} Bilder ausgewählt";
 
     public bool ShowBulkPick => _filter == PhotoFilter.Pick && _picks > 0;
-    public bool ShowBulkReject => _filter == PhotoFilter.Reject && _rejects > 0;
+    public bool ShowBulkReject => _filter == PhotoFilter.Reject && _rejects > 0 && !_isCard;
+    public string BulkPickHint => _isCard
+        ? "Fertig gesichtet? Kopiere nur die guten Bilder auf den PC. Die Speicherkarte bleibt unverändert."
+        : "Fertig aussortiert? Verschiebe alle passenden Bilder samt JPG und XMP in einen Unterordner. Strg+Z holt sie zurück.";
     public string BulkActionText => _filter switch
     {
+        PhotoFilter.Pick when _isCard => $"{FotoCount(_picks)} auf den PC kopieren",
         PhotoFilter.Pick => $"{FotoCount(_picks)} nach „{_settings.PickFolderName}“ verschieben",
         PhotoFilter.Reject => $"{FotoCount(_rejects)} nach „{_settings.RejectFolderName}“ verschieben",
         _ => "",
@@ -271,6 +279,7 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             _currentPhoto = value;
             OnPropertyChanged();
+            UpdateInfoPhoto();
         }
     }
 
@@ -285,7 +294,15 @@ public sealed partial class MainViewModel : ObservableObject
     public double ZoomFactor
     {
         get => _zoom;
-        set => Set(ref _zoom, Math.Clamp(value, 1.0, 8.0));
+        set
+        {
+            if (!Set(ref _zoom, Math.Clamp(value, 1.0, 8.0)))
+                return;
+            if (_zoom > 1.0)
+                _ = RequestFullAsync();
+            else
+                HideFull();
+        }
     }
 
     public bool IsDarkTheme => ThemeManager.IsDark;
@@ -328,6 +345,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             if (kind == ImageKind.Preview)
             {
+                if (_isCompare && photo.SeriesId == _compareSeries) return 0;
                 if (d == 0) return 0;
                 if (d > 0 && d <= _settings.PreloadAhead) return 2 * d;
                 if (d < 0 && -d <= _settings.PreloadBack) return 3 + 4 * -d;
@@ -440,6 +458,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowBulkReject));
         OnPropertyChanged(nameof(BulkActionText));
         OnPropertyChanged(nameof(HasPhotos));
+        OnPropertyChanged(nameof(IsInfoVisible));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(ShowNoMatches));
     }
@@ -478,5 +497,6 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectionText));
+        UpdateInfoPhoto();
     }
 }

@@ -15,6 +15,8 @@ public sealed class PhotoItem : ObservableObject
     private bool _isCurrent;
     private ImageSource? _thumbnail;
     private ImageSource? _preview;
+    private ImageSource? _full;
+    private PhotoMetadata? _meta;
 
     public PhotoItem(string filePath, string fileName, long fileSizeBytes, DateTime lastWriteTimeUtc, IReadOnlyList<string> companions)
     {
@@ -25,7 +27,53 @@ public sealed class PhotoItem : ObservableObject
         Companions = companions;
         Extension = Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant();
         IsRaw = FileFormats.IsRaw(fileName);
+        RatingKey = filePath;
     }
+
+    /// <summary>
+    /// Schlüssel für die gespeicherte Bewertung: normalerweise der Dateipfad. Auf Speicherkarten zusätzlich die
+    /// Aufnahmezeit, weil die Kamera nach dem Formatieren dieselben Dateinamen neu vergeben kann.
+    /// </summary>
+    public string RatingKey { get; init; }
+
+    public PhotoMetadata? Meta
+    {
+        get => _meta;
+        set => Set(ref _meta, value);
+    }
+
+    // Serie (schnell nacheinander aufgenommen); 0 = keine
+    public volatile int SeriesId;
+    public int SeriesCount { get; private set; }
+    public string SeriesBadge { get; private set; } = "";
+    public bool HasSeries => SeriesCount > 1;
+
+    public void SetSeries(int id, int index, int count)
+    {
+        if (SeriesId == id && SeriesCount == count && id == 0)
+            return;
+        SeriesId = id;
+        SeriesCount = count;
+        SeriesBadge = count > 1 ? $"{index}/{count}" : "";
+        OnPropertyChanged(nameof(SeriesBadge));
+        OnPropertyChanged(nameof(HasSeries));
+    }
+
+    /// <summary>Volle Auflösung – nur gesetzt, solange hineingezoomt ist.</summary>
+    public ImageSource? Full
+    {
+        get => _full;
+        set
+        {
+            if (Set(ref _full, value))
+            {
+                OnPropertyChanged(nameof(DisplayImage));
+                OnPropertyChanged(nameof(IsFullLoaded));
+            }
+        }
+    }
+
+    public bool IsFullLoaded => _full is not null;
 
     public string FilePath { get; private set; }
     public string FileName { get; private set; }
@@ -41,7 +89,7 @@ public sealed class PhotoItem : ObservableObject
         get
         {
             string? twin = Companions.Select(Path.GetExtension)
-                .FirstOrDefault(e => !string.Equals(e, ".xmp", StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(e => FileFormats.IsSupported("x" + e));
             return twin is null ? "" : "+" + twin.TrimStart('.').ToUpperInvariant();
         }
     }
@@ -116,7 +164,7 @@ public sealed class PhotoItem : ObservableObject
     }
 
     /// <summary>Großes Bild: Vorschau, sonst sofort das (hochskalierte) Thumbnail als Platzhalter.</summary>
-    public ImageSource? DisplayImage => _preview ?? _thumbnail;
+    public ImageSource? DisplayImage => _full ?? _preview ?? _thumbnail;
 
     /// <summary>Kleines Bild für Timeline/Übersicht.</summary>
     public ImageSource? SmallImage => _thumbnail ?? _preview;

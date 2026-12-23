@@ -20,7 +20,6 @@ public partial class SpeedView : UserControl
     private Vector _panOrigin;
 
     // Lupe (Z halten)
-    private const double LoupeZoom = 3.0;
     private bool _loupeActive;
     private bool _loupeWasZoomed;
     private DateTime _loupeStart;
@@ -71,6 +70,11 @@ public partial class SpeedView : UserControl
                 break;
             case nameof(MainViewModel.ZoomFactor):
                 OnZoomChanged();
+                break;
+            case nameof(MainViewModel.FullStatus):
+                // Volle Auflösung (42 MP): einfache Skalierung zeichnet auch ohne Grafikkarte flüssig.
+                RenderOptions.SetBitmapScalingMode(MainImage,
+                    _vm?.CurrentPhoto?.IsFullLoaded == true ? BitmapScalingMode.LowQuality : BitmapScalingMode.HighQuality);
                 break;
         }
     }
@@ -163,7 +167,10 @@ public partial class SpeedView : UserControl
         }
         else
         {
-            ZoomText.Text = $"{_vm.ZoomFactor * 100:0} %";
+            // Wie in Lightroom: 100 % = ein Bildpunkt der Kamera auf einem Bildschirmpunkt.
+            double shown = Math.Max(MainImage.ActualWidth, MainImage.ActualHeight) * VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double percent = _vm.FullLongSide > 0 && shown > 0 ? _vm.ZoomFactor * shown / _vm.FullLongSide : _vm.ZoomFactor;
+            ZoomText.Text = $"{percent * 100:0} %";
             ZoomBadge.Visibility = Visibility.Visible;
             ImageHost.Cursor = Cursors.SizeAll;
             ClampPan();
@@ -211,8 +218,16 @@ public partial class SpeedView : UserControl
         if (_loupeWasZoomed)
             return; // war schon gezoomt -> beim Loslassen wird zurückgesetzt
         _loupeActive = true;
-        _vm.ZoomFactor = LoupeZoom;
+        _vm.ZoomFactor = PixelZoom();
         FocusLoupe(Mouse.GetPosition(ImageHost));
+    }
+
+    /// <summary>Zoomfaktor für 100 % (ein Bildpunkt = ein Bildschirmpunkt); ohne bekannte Bildgröße 3-fach.</summary>
+    private double PixelZoom()
+    {
+        double shown = Math.Max(MainImage.ActualWidth, MainImage.ActualHeight) * VisualTreeHelper.GetDpi(this).DpiScaleX;
+        int full = _vm?.FullLongSide ?? 0;
+        return full > 0 && shown > 0 ? Math.Clamp(full / shown, 2.0, 8.0) : 3.0;
     }
 
     /// <summary>Z losgelassen: kurz getippt = Zoom bleibt (bzw. wird ausgeschaltet), gehalten = zurück.</summary>

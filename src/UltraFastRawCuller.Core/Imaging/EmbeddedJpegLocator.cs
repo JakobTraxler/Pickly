@@ -129,6 +129,29 @@ public static class EmbeddedJpegLocator
         }
     }
 
+    /// <summary>Metadaten-Blöcke einer CR3-Datei (CMT1 = Kamera, CMT2 = EXIF), jeweils ein eigener TIFF-Block.</summary>
+    internal static List<IByteReader> Cr3MetadataBlocks(IByteReader r)
+    {
+        var blocks = new List<IByteReader>();
+        foreach ((long start, long size, uint type, long payload) in Boxes(r, 0, r.Length))
+        {
+            if (type != FourCc("moov"))
+                continue;
+            foreach ((long cStart, long cSize, uint cType, long cPayload) in Boxes(r, payload, start + size))
+            {
+                if (cType != FourCc("uuid") || !UuidEquals(r, cPayload, Cr3MetaUuid))
+                    continue;
+                foreach ((long mStart, long mSize, uint mType, long mPayload) in Boxes(r, cPayload + 16, cStart + cSize))
+                {
+                    if (mType == FourCc("CMT1") || mType == FourCc("CMT2"))
+                        blocks.Add(new SubByteReader(r, mPayload, mStart + mSize - mPayload));
+                }
+            }
+            break;
+        }
+        return blocks;
+    }
+
     private static IEnumerable<(long Start, long Size, uint Type, long Payload)> Boxes(IByteReader r, long from, long to)
     {
         long pos = from;

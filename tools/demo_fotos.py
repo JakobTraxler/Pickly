@@ -1,11 +1,12 @@
-"""Erzeugt künstliche Landschafts-"Fotos" als Sony-ARW-Dateien (nur Vorschau-JPEG, wie sie Pickly liest).
+"""Erzeugt künstliche Landschafts-"Fotos" als Sony-ARW-Dateien (Vorschau, Aufnahmedaten, Serie).
 
-Nur für Tests und Screenshots:  python tools/demo_fotos.py <Zielordner> [Anzahl]
+Nur für Tests und Screenshots:  python tools/demo_fotos.py <Zielordner> [Anzahl] [erste Nummer]
 Braucht: numpy, Pillow
 """
 import io
 import struct
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -91,35 +92,102 @@ def landscape(seed, w, h):
     return Image.fromarray(np.clip(img * vignette[..., None], 0, 255).astype(np.uint8))
 
 
-def ifd(offset, entries, following=0):
-    data = struct.pack("<H", len(entries))
-    for tag, kind, value in sorted(entries):
-        data += struct.pack("<HHIHH", tag, 3, 1, value, 0) if kind == 3 else struct.pack("<HHII", tag, 4, 1, value)
-    return data + struct.pack("<I", following)
+def tiff(base, blocks):
+    """Baut IFDs hintereinander. blocks: Liste von (Name, Einträge, Folge-IFD); Werte dürfen Bytes oder "@Name" sein."""
+    sizes, at = {}, base
+    for name, entries, _ in blocks:
+        sizes[name] = at
+        at += 2 + 12 * len(entries) + 4
+        at += sum(len(v) + len(v) % 2 for _, _, _, v in entries if isinstance(v, bytes) and len(v) > 4)
+    out = b""
+    for name, entries, following in blocks:
+        extra_at, extra = sizes[name] + 2 + 12 * len(entries) + 4, b""
+        data = struct.pack("<H", len(entries))
+        for tag, kind, count, value in sorted(entries, key=lambda e: e[0]):
+            if isinstance(value, str):
+                value = struct.pack("<I", sizes[value[1:]])
+            elif isinstance(value, int):
+                value = struct.pack("<HH", value, 0) if kind == 3 else struct.pack("<I", value)
+            if len(value) > 4:
+                pointer = struct.pack("<I", extra_at + len(extra))
+                extra += value + b"\0" * (len(value) % 2)
+                value = pointer
+            data += struct.pack("<HHI", tag, kind, count) + value.ljust(4, b"\0")
+        out += data + struct.pack("<I", sizes[following] if following else 0) + extra
+    return out
 
 
-def arw(photo):
-    """TIFF-Aufbau wie bei Sony: IFD0 mit Vorschau, IFD1 mit Thumbnail."""
+def text(tag, value):
+    raw = value.encode() + b"\0"
+    return tag, 2, len(raw), raw
+
+
+def ratio(tag, a, b, kind=5):
+    return tag, kind, 1, struct.pack("<II" if kind == 5 else "<ii", a, b)
+
+
+def sensor(photo):
+    """Unkomprimierte 14-Bit-Sensordaten (RGGB) wie bei Sony."""
+    linear = (np.asarray(photo, np.float32) / 255) ** 2.2 * 15000
+    raw = np.empty(linear.shape[:2], np.float32)
+    raw[0::2, 0::2] = linear[0::2, 0::2, 0] / 2.5
+    raw[0::2, 1::2] = linear[0::2, 1::2, 1]
+    raw[1::2, 0::2] = linear[1::2, 0::2, 1]
+    raw[1::2, 1::2] = linear[1::2, 1::2, 2] / 1.5
+    return np.clip(raw + 512, 0, 16383).astype("<u2").tobytes()
+
+
+def arw(photo, taken, settings, full=None):
+    """TIFF-Aufbau wie bei Sony: IFD0 mit Vorschau, EXIF, optional Sensordaten, IFD1 mit Thumbnail."""
     orientation = 1
+    size = full.size if full else photo.size
     if photo.height > photo.width:
         photo, orientation = photo.rotate(90, expand=True), 6
+        size = size[::-1]
     big, small = io.BytesIO(), io.BytesIO()
     photo.save(big, "JPEG", quality=90)
     photo.resize((160, 107)).save(small, "JPEG", quality=80)
     big, small = big.getvalue(), small.getvalue()
     big += b"\0" * (len(big) % 2)
     small += b"\0" * (len(small) % 2)
-    at_big, at_small = 8, 8 + len(big)
-    at0 = at_small + len(small)
-    at1 = at0 + 2 + 3 * 12 + 4
-    return (b"II*\0" + struct.pack("<I", at0) + big + small
-            + ifd(at0, [(0x0112, 3, orientation), (0x0201, 4, at_big), (0x0202, 4, len(big))], at1)
-            + ifd(at1, [(0x0201, 4, at_small), (0x0202, 4, len(small))]))
+    raw = sensor(full) if full else b""
+    at_big, at_small, at_raw = 8, 8 + len(big), 8 + len(big) + len(small)
+    base = at_raw + len(raw)
+    shutter, aperture, iso, focal = settings
+
+    ifd0 = [text(0x010F, "SONY"), text(0x0110, "ILCE-DEMO"), (0x0112, 3, 1, orientation),
+            (0x0201, 4, 1, at_big), (0x0202, 4, 1, len(big)), (0x8769, 4, 1, "@exif")]
+    exif = [ratio(0x829A, 1, shutter), ratio(0x829D, int(aperture * 10), 10), (0x8827, 3, 1, iso),
+            text(0x9003, taken.strftime("%Y:%m:%d %H:%M:%S")), ratio(0x9204, -3, 10, 10), ratio(0x920A, focal, 1),
+            (0xA002, 4, 1, size[0]), (0xA003, 4, 1, size[1]), text(0xA434, "Demo 24-70mm F2.8")]
+    blocks = [("ifd0", ifd0, "ifd1"), ("exif", exif, None), ("ifd1", [(0x0201, 4, 1, at_small), (0x0202, 4, 1, len(small))], None)]
+    if full:
+        ifd0.append((0x014A, 4, 1, "@raw"))
+        w, h = full.size
+        blocks.append(("raw", [(0x0100, 3, 1, w), (0x0101, 3, 1, h), (0x0102, 3, 1, 14), (0x0103, 3, 1, 1), (0x0106, 3, 1, 32803),
+                               (0x0111, 4, 1, at_raw), (0x0117, 4, 1, len(raw)), (0x828E, 1, 4, b"\0\1\1\2"),
+                               (0x7310, 3, 4, struct.pack("<4H", 512, 512, 512, 512)), (0x7313, 8, 4, struct.pack("<4H", 2560, 1024, 1024, 1536)),
+                               (0xC61F, 4, 2, struct.pack("<II", 8, 8)), (0xC620, 4, 2, struct.pack("<II", w - 16, h - 16))], None))
+    return b"II*\0" + struct.pack("<I", base) + big + small + raw + tiff(base, blocks)
 
 
 if __name__ == "__main__":
     target = Path(sys.argv[1])
     target.mkdir(parents=True, exist_ok=True)
-    for n in range(int(sys.argv[2]) if len(sys.argv) > 2 else 36):
-        size = (1080, 1616) if n % 9 == 6 else (1616, 1080)
-        (target / f"DSC0{4210 + n}.ARW").write_bytes(arw(landscape(n, *size)))
+    count = int(sys.argv[2]) if len(sys.argv) > 2 else 36
+    first = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    time = datetime(2026, 9, 12, 17, 40, 0)
+    for n in range(first, first + count):
+        burst = 14 <= n <= 18  # fünf Bilder im Sekundenabstand = eine Serie
+        time += timedelta(seconds=1 if burst and n > 14 else 35 + n * 7 % 50)
+        settings = [(250, 2.8, 100, 24), (500, 5.6, 200, 35), (60, 4.0, 1600, 50), (1000, 2.8, 400, 70)][n % 4]
+        full = None
+        if burst:  # gleiche Szene, leicht versetzter Ausschnitt
+            wide = landscape(14, 1700, 1136)
+            photo = wide.crop(((n - 14) * 20, (n - 14) * 13, (n - 14) * 20 + 1616, (n - 14) * 13 + 1080))
+        elif n == 0:  # mit Sensordaten in höherer Auflösung (für die Lupe)
+            full = landscape(n, 4848, 3240)
+            photo = full.resize((1616, 1080), Image.LANCZOS)
+        else:
+            photo = landscape(n, *((1080, 1616) if n % 9 == 6 else (1616, 1080)))
+        (target / f"DSC0{4210 + n}.ARW").write_bytes(arw(photo, time, settings, full))

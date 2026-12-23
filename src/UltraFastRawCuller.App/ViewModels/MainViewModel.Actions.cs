@@ -55,6 +55,9 @@ public sealed partial class MainViewModel
     private void InitializeCommands()
     {
         InitializeUpdateCommands();
+        InitializeDetailCommands();
+        InitializeCompareCommands();
+        InitializeCardCommands();
         BrowseFolderCommand = new RelayCommand(BrowseFolder);
         OpenFolderCommand = new RelayCommand<string>(p => { if (p is not null) _ = LoadFolderAsync(p); });
         RefreshCommand = new RelayCommand(() => _ = RefreshAsync());
@@ -104,6 +107,14 @@ public sealed partial class MainViewModel
     /// <summary>Zentrale Tastenbehandlung (aus MainWindow). true = verarbeitet.</summary>
     public bool HandleKey(KeyAction? action, Key key, ModifierKeys modifiers)
     {
+        if (key == Key.I && modifiers == ModifierKeys.None)
+        {
+            ShowInfoPanel = !ShowInfoPanel;
+            return true;
+        }
+        if (_isCompare)
+            return HandleCompareKey(action, key);
+
         if (_isSpeed)
         {
             switch (action)
@@ -122,6 +133,8 @@ public sealed partial class MainViewModel
             switch (key)
             {
                 case Key.Delete: RateCurrent(PhotoRating.Reject); return true;
+                case Key.V when modifiers == ModifierKeys.None: ToggleCompare(); return true;
+                case Key.J when modifiers == ModifierKeys.None: ShowClipping = !ShowClipping; return true;
                 case Key.Home: NavigateTo(0); return true;
                 case Key.End: NavigateTo(_sequence.Count - 1); return true;
                 case Key.Add or Key.OemPlus: ZoomIn(); return true;
@@ -194,6 +207,11 @@ public sealed partial class MainViewModel
             ShowToast("Keine passenden Bilder vorhanden.");
             return;
         }
+        if (_isCard)
+        {
+            await CopyToPcAsync(photos);
+            return;
+        }
         if (_isSpeed)
             LeaveSpeed(scrollToLast: false);
 
@@ -216,6 +234,13 @@ public sealed partial class MainViewModel
         else if (rememberFor == PhotoRating.Reject)
             _settings.RejectFolderName = name;
 
+        await MoveToFolderAsync(photos, target, name, withCompanions);
+    }
+
+    internal async Task MoveToFolderAsync(List<PhotoItem> photos, string target, string name, bool withCompanions)
+    {
+        string source = FolderPath;
+        bool targetExisted = Directory.Exists(target);
         IsLoading = true;
         List<(PhotoItem Photo, MoveResult Result)> results = await Task.Run(() =>
             photos.Select(photo =>
@@ -225,6 +250,7 @@ public sealed partial class MainViewModel
             }).ToList());
         IsLoading = false;
 
+        var files = new List<(string Old, string New)>();
         int moved = 0;
         string? firstError = null;
         foreach ((PhotoItem photo, MoveResult result) in results)
@@ -235,18 +261,73 @@ public sealed partial class MainViewModel
                 continue;
             }
             moved++;
+            files.Add((result.OldMainPath, result.NewMainPath));
             _ratings.NotifyMoved(result.OldMainPath, result.NewMainPath);
             RemovePhoto(photo);
         }
 
+        if (files.Count > 0)
+        {
+            _ratings.RecordMove(new MoveStep(source, target, !targetExisted, files));
+            FoldersChanged?.Invoke(source);
+        }
         RecountAll();
         RebuildGallery();
         OnPropertyChanged(nameof(BulkActionText));
 
-        string message = $"{moved} Bild(er) nach „{name}“ verschoben.";
+        string message = $"{FotoCount(moved)} nach „{name}“ verschoben. Strg+Z macht es rückgängig.";
         if (firstError is not null)
             message += $" {results.Count - moved} fehlgeschlagen ({firstError}).";
         ShowToast(message, "Ordner öffnen", () => _ = LoadFolderAsync(target));
+    }
+
+    private async Task UndoMoveAsync(MoveStep step)
+    {
+        if (_isSpeed)
+            LeaveSpeed(scrollToLast: false);
+        string targetName = Path.GetFileName(step.TargetFolder);
+        // Im selben Ordner sofort zurück; woanders lieber nachfragen, das Verschieben kann länger her sein.
+        if (!SamePath(FolderPath, step.SourceFolder) &&
+            !Dialogs.Confirm(Owner, "Verschieben rückgängig machen",
+                $"{FotoCount(step.Files.Count)} aus „{targetName}“ zurück nach „{Path.GetFileName(step.SourceFolder)}“ verschieben?",
+                "Zurückverschieben", icon: "undo"))
+            return;
+
+        _ratings.DropMoveUndo();
+        IsLoading = true;
+        List<(string Old, string New, string? Error)> results = await Task.Run(() =>
+        {
+            var list = step.Files.Select(f => (f.Old, f.New, FileOrganizer.MoveBack(f.New, f.Old))).ToList();
+            if (step.TargetCreated)
+            {
+                try
+                {
+                    if (Directory.Exists(step.TargetFolder) && !Directory.EnumerateFileSystemEntries(step.TargetFolder).Any())
+                        Directory.Delete(step.TargetFolder);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Leerer Ordner bleibt eben stehen.
+                }
+            }
+            return list;
+        });
+        IsLoading = false;
+
+        foreach ((string old, string moved, string? error) in results)
+        {
+            if (error is null)
+                _ratings.NotifyMoved(moved, old);
+        }
+        FoldersChanged?.Invoke(step.SourceFolder);
+        if (SamePath(FolderPath, step.SourceFolder) || SamePath(FolderPath, step.TargetFolder))
+            await LoadFolderAsync(step.SourceFolder);
+
+        int failed = results.Count(r => r.Error is not null);
+        string message = $"{FotoCount(results.Count - failed)} zurück verschoben.";
+        if (failed > 0)
+            message += $" {failed} nicht möglich ({results.First(r => r.Error is not null).Error}).";
+        ShowToast(message);
     }
 
     private void RemovePhoto(PhotoItem photo)
@@ -254,7 +335,7 @@ public sealed partial class MainViewModel
         _cache.Remove(ImageLoader.KeyFor(photo, ImageKind.Thumb));
         _cache.Remove(ImageLoader.KeyFor(photo, ImageKind.Preview));
         _previews.Forget(photo.FilePath);
-        _byPath.Remove(photo.FilePath);
+        _byPath.Remove(photo.RatingKey);
         _all.Remove(photo);
         _selection.Remove(photo);
         _heldPreviews.Remove(photo);
@@ -273,6 +354,11 @@ public sealed partial class MainViewModel
         if (photos.Count == 0)
         {
             ShowToast("Keine Bilder zum Löschen.");
+            return;
+        }
+        if (_isCard)
+        {
+            ShowToast(CardIsReadOnly);
             return;
         }
 
@@ -316,6 +402,11 @@ public sealed partial class MainViewModel
 
     private async Task ExportXmpAsync()
     {
+        if (_isCard)
+        {
+            ShowToast(CardIsReadOnly);
+            return;
+        }
         List<PhotoItem> rated = _all.Where(p => p.IsRaw && p.Rating != PhotoRating.Unrated).ToList();
         if (rated.Count == 0)
         {
@@ -423,6 +514,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(TimelineSlotWidth));
         OnPropertyChanged(nameof(BulkActionText));
         SettingsApplied?.Invoke();
+        DetectSeries();
         OnThumbSizeChanged();
     }
 

@@ -92,6 +92,7 @@ public partial class App : Application
         }
 
         _ = viewModel.CheckForUpdatesOnStartAsync();
+        _ = viewModel.RefreshCardsAsync();
 
 #if AUTOMATION
         if (e.Args.Contains("--shots") || e.Args.Contains("--test-update"))

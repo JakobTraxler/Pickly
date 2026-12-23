@@ -5,13 +5,17 @@ namespace UltraFastRawCuller.Core.Storage;
 /// <summary>Eine einzelne Bewertungsänderung (für Undo).</summary>
 public sealed record RatingChange(string FilePath, PhotoRating Previous, PhotoRating Current);
 
+/// <summary>Ein Verschiebe-Vorgang, der mit Strg+Z zurückgenommen werden kann.</summary>
+public sealed record MoveStep(string SourceFolder, string TargetFolder, bool TargetCreated, IReadOnlyList<(string Old, string New)> Files);
+
 /// <summary>Bewertungslogik mit mehrstufigem Undo – Mehrfachauswahl zählt als ein Schritt.</summary>
 public sealed class RatingService
 {
-    private const int MaxUndo = 1000;
-
     private readonly RatingStore _store;
     private readonly LinkedList<IReadOnlyList<RatingChange>> _undo = new();
+
+    // Verschiebungen liegen zwischen den Bewertungen: AfterRatings = wie viele Bewertungsschritte davor lagen.
+    private readonly Stack<(MoveStep Step, int AfterRatings)> _moves = new();
 
     public RatingService(RatingStore store) => _store = store;
 
@@ -29,9 +33,18 @@ public sealed class RatingService
             _store.Set(change.FilePath, change.Current);
 
         _undo.AddLast(changes);
-        if (_undo.Count > MaxUndo)
-            _undo.RemoveFirst();
     }
+
+    public void RecordMove(MoveStep step) => _moves.Push((step, _undo.Count));
+
+    /// <summary>Der letzte Schritt, falls das ein Verschieben war (sonst null).</summary>
+    public MoveStep? PendingMoveUndo => _moves.TryPeek(out var top) && _undo.Count <= top.AfterRatings ? top.Step : null;
+
+    /// <summary>Den zurückgenommenen Verschiebe-Schritt entfernen.</summary>
+    public void DropMoveUndo() => _moves.TryPop(out _);
+
+    /// <summary>Bewertung ohne Rückgängig-Schritt speichern (z. B. für Kopien von der Speicherkarte).</summary>
+    public void StoreOnly(string filePath, PhotoRating rating) => _store.Set(filePath, rating);
 
     /// <summary>Macht den letzten Schritt rückgängig und liefert ihn zurück.</summary>
     public IReadOnlyList<RatingChange>? Undo()
@@ -57,7 +70,15 @@ public sealed class RatingService
         RewriteUndo(path, null);
     }
 
-    public void ClearUndo() => _undo.Clear();
+    /// <summary>Beim Ordnerwechsel: Bewertungsschritte vergessen. Verschiebungen bleiben zurücknehmbar.</summary>
+    public void ClearUndo()
+    {
+        _undo.Clear();
+        (MoveStep Step, int)[] kept = _moves.Reverse().Select(m => (m.Step, 0)).ToArray();
+        _moves.Clear();
+        foreach ((MoveStep Step, int) move in kept)
+            _moves.Push(move);
+    }
 
     /// <summary>Undo-Einträge an verschobene/gelöschte Dateien anpassen.</summary>
     private void RewriteUndo(string oldPath, string? newPath)

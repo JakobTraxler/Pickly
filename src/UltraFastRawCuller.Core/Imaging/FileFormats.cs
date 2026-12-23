@@ -21,7 +21,7 @@ public static class FileFormats
     /// <summary>Dateien, die beim Verschieben/Löschen eines RAWs mitgenommen werden (gleicher Name).</summary>
     public static readonly HashSet<string> CompanionExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".xmp", ".jpg", ".jpeg", ".heic", ".heif", ".hif", ".pp3", ".dop", ".on1",
+        ".xmp", ".acr" /* Lightroom: Masken */, ".jpg", ".jpeg", ".heic", ".heif", ".hif", ".pp3", ".dop", ".on1",
     };
 
     public static bool IsRaw(string path) => RawExtensions.Contains(Path.GetExtension(path));

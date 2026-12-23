@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 
@@ -34,6 +35,18 @@ public partial class DialogWindow : Window
         DialogResult = true;
     }
 
+    /// <summary>Übergeordneten Ordner wählen; der letzte Teil (neuer Ordnername) bleibt stehen.</summary>
+    private void OnBrowse(object sender, RoutedEventArgs e)
+    {
+        string current = InputBox.Text.Trim();
+        string? parent = Path.GetDirectoryName(current);
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Wo soll der Ordner angelegt werden?" };
+        if (Directory.Exists(parent))
+            dialog.InitialDirectory = parent;
+        if (dialog.ShowDialog(this) == true)
+            InputBox.Text = Path.Combine(dialog.FolderName, Path.GetFileName(current));
+    }
+
     private void OnCancel(object sender, RoutedEventArgs e) => DialogResult = false;
 
     private void OnHeaderMouseDown(object sender, MouseButtonEventArgs e)
@@ -54,13 +67,14 @@ public static class Dialogs
     }
 
     public static DialogResultData? AskText(Window? owner, string title, string message, string label, string defaultText,
-        string? checkText, bool checkDefault, string okText, string icon = "folder")
+        string? checkText, bool checkDefault, string okText, string icon = "folder", bool browse = false)
     {
         DialogWindow dialog = Create(owner, title, message, okText, danger: false, icon);
         dialog.InputLabel.Text = label;
         dialog.InputLabel.Visibility = Visibility.Visible;
         dialog.InputBox.Text = defaultText;
         dialog.InputBox.Visibility = Visibility.Visible;
+        dialog.BrowseButton.Visibility = browse ? Visibility.Visible : Visibility.Collapsed;
         if (checkText is not null)
         {
             dialog.OptionBox.Content = checkText;
@@ -72,6 +86,10 @@ public static class Dialogs
             ? new DialogResultData(dialog.InputBox.Text.Trim(), checkText is null ? checkDefault : dialog.OptionBox.IsChecked == true)
             : null;
     }
+
+    public static DialogResultData? AskFolder(Window? owner, string title, string message, string label, string defaultPath,
+        string? checkText, bool checkDefault, string okText) =>
+        AskText(owner, title, message, label, defaultPath, checkText, checkDefault, okText, "download", browse: true);
 
     public static void Info(Window? owner, string title, string message)
     {
